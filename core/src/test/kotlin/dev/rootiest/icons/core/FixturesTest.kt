@@ -66,6 +66,9 @@ class FixturesTest {
         val old = IndexJson.decodeFromString<HexShades>("{\"emblemLift\":0.1,\"emblemC\":0.1,\"tone2Dark\":[0.3,0.1],\"tone2Light\":[0.9,0.1]}")
         assertEquals(0.07, old.autoShift, 0.0)
         assertTrue("index.json's autoShift", colors.hex.autoShift == 0.07)
+        // nor the dark-background emblem's chroma cap: make-emblem-icons.py's EMBLEM_SHARE and EMBLEM_CUT_LIFT
+        assertEquals(colors.hex.emblemShare, old.emblemShare, 0.0)
+        assertEquals(colors.hex.emblemCutLift, old.emblemCutLift, 0.0)
     }
 
     @Test

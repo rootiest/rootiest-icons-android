@@ -83,7 +83,7 @@ Two Gradle modules:
 | File | Ports |
 |---|---|
 | `Format.kt` | Python's and JavaScript's number formatting (`%.3f`, `%g`, JS numbers), so the text is the same |
-| `Colors.kt` | `color_spec`, `recolor`, `icon_recolored`, `emblem_recolored` (both for the color and auto variants), `shades`, `oklch`, and auto's `shifted`, `mode_pair`, `auto_shades` (`index.json`'s `colors.hex.autoShift`, 0.07 when it has none) |
+| `Colors.kt` | `color_spec`, `recolor`, `icon_recolored`, `emblem_recolored` (both for the color and auto variants), `shades` with the generator's `emblem_on_dark` (`colors.hex.emblemShare` and `emblemCutLift`, 0.75 and 1.25 when it has none), `oklch`, and auto's `shifted`, `mode_pair`, `auto_shades` (`index.json`'s `colors.hex.autoShift`, 0.07 when it has none) |
 | `Model.kt` | `index.json` |
 | `Builder.kt` | `placements`, `fit_logo`, `knockout_mask`, `compose`, `built_svg`, `emblem_svg` |
 | `Own.kt` | `own_text`, the generator's `clean` and `load_emblem`, `slug`, `placement_tag` |
