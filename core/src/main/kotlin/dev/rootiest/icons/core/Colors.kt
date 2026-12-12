@@ -39,11 +39,12 @@ fun morphColors(o: ColorOptions, emblem: Boolean, color: ColorSpec?, tone2: Colo
 }
 
 // The constants a hex color's shades take, from index.json. autoShift: the auto variant's move in OKLCH lightness for
-// one color (render-icon.py AUTO_SHIFT; an index.json from before it has none).
+// one color (render-icon.py AUTO_SHIFT); emblemShare and emblemCutLift: the dark-background emblem's chroma cap and
+// the lift for what it cuts (make-emblem-icons.py EMBLEM_SHARE, EMBLEM_CUT_LIFT). An older index.json lacks them.
 @Serializable
 data class HexShades(
     val emblemLift: Double, val emblemC: Double, val tone2Dark: List<Double>, val tone2Light: List<Double>,
-    val autoShift: Double = 0.07,
+    val autoShift: Double = 0.07, val emblemShare: Double = 0.75, val emblemCutLift: Double = 1.25,
 )
 
 // index.json's colors: each category's shades ({Accent, Emblem, Emblem2}: [dark, light]) and the states' categories.
@@ -122,6 +123,15 @@ fun colorSpec(colors: Colors, text: String, hexOnly: Boolean = false): ColorSpec
     return ColorSpec("hex", "#$h")
 }
 
+// make-emblem-icons.py emblem_on_dark(): the emblem on dark backgrounds for a logo of OKLCH (L, C, H), a paler tint of it.
+fun emblemOnDark(x: HexShades, L: Double, C: Double, H: Double): String {
+    val lit = min(L + x.emblemLift, 0.95)
+    val full = oklch(lit, x.emblemC, H)
+    val reach = oklchOf(full).second
+    val cap = x.emblemShare * C
+    return if (reach <= cap) full else oklch(min(lit + x.emblemCutLift * (reach - cap), 0.95), cap, H)
+}
+
 // render-icon.py shades(): {Accent, Emblem, Emblem2}: [dark, light] from one color.
 fun shades(colors: Colors, spec: ColorSpec): Map<String, List<String>> {
     if (spec.isCategory) return colors.categories.getValue(spec.value)
@@ -129,10 +139,7 @@ fun shades(colors: Colors, spec: ColorSpec): Map<String, List<String>> {
     val x = colors.hex
     return mapOf(
         "Accent" to listOf(spec.value, spec.value),
-        "Emblem" to listOf(
-            oklch(min(L + x.emblemLift, 0.95), min(x.emblemC, C), H),
-            oklch(max(L - x.emblemLift - 0.02, 0.2), min(x.emblemC, C), H),
-        ),
+        "Emblem" to listOf(emblemOnDark(x, L, C, H), oklch(max(L - x.emblemLift - 0.02, 0.2), min(x.emblemC, C), H)),
         "Emblem2" to listOf(oklch(x.tone2Dark[0], min(x.tone2Dark[1], C), H), oklch(x.tone2Light[0], min(x.tone2Light[1], C), H)),
     )
 }

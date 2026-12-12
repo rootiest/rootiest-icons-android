@@ -343,7 +343,7 @@ private fun fillSvg(svgText: String, duration: Double, loop: Boolean): String {
     return text.substring(0, end) + "\n  <style id=\"animation\" type=\"text/css\">$css</style>\n  $FILL_DEFS" + body
 }
 
-private val RAINBOW_DARK = listOf("#fe9196", "#ffac7d", "#ffd396", "#7bd77f", "#04d5ee", "#74acfe", "#b89eff", "#f190dd")
+private val RAINBOW_DARK = listOf("#fe9196", "#ffac7d", "#ffd396", "#7bd77f", "#8de3f2", "#74acfe", "#b89eff", "#f190dd")
 private val RAINBOW_LIGHT = listOf("#9f2c3b", "#a24a00", "#a87102", "#107823", "#02707e", "#0f4ea3", "#6040a1", "#8e357e")
 
 // render-icon.py rainbow_svg(): cycles the emblem through the Rootiest category palette (dark and light shades).
