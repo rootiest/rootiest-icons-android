@@ -141,6 +141,19 @@ def main():
                  '<path class="a ColorScheme-Accent" fill="currentColor" fill-opacity=".3"/><g class="ColorScheme-Emblem">'
                  '<path class="ColorScheme-Emblem2" stroke="#808080"/><path/></g><!-- <path fill="#fff"/> --></svg>'):
         kdes.append({"text": key(text), "emblem": False, "want": sha(gen.kde_svg(text))})
+    # The symbolic variant (the generator's symbolic_svg): the same texts, and shapes GTK needs changed (ellipses,
+    # polygons, polylines and lines as paths; strokes, inherited or in a style; filled and stroked shapes split).
+    symbolics = [{**c, "want": sha(gen.symbolic_svg(ri.recolor(texts[c["text"]], *ri.MONO["dark"])) if c["emblem"]
+                                   else gen.symbolic_svg(texts[c["text"]]))} for c in kdes]
+    for text in ('<svg xmlns="http://www.w3.org/2000/svg"><ellipse cx="1.0625" cy="2" rx="0.5%" ry="3e1" fill="#fff" '
+                 'stroke="#9a9996" id="e"/><polyline points="1,2 3,4 5" stroke="#fff" fill="none"/><line x1="0" y1="0" '
+                 'x2="5" y2="5" style="stroke:#fff;stroke-width:2"/><rect width="5" height="5" style="fill:#fff;stroke:#ccc;'
+                 'stroke-width:1"/><g class="x" fill="none"><path stroke="#000" d="M0 0"/><circle r="2"/></g>'
+                 '<polygon points="0,0 4,0 2,3" fill="#fff"/></svg>',
+                 '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2"><path d="M12 2l3 7h7"/>'
+                 '<circle cx="12" cy="12" r="3" fill="#ffffff"/><g stroke="none"><rect x="1" y="1" width="2" height="2" '
+                 'fill="#9a9996"/></g><mask id="m"><path fill="#fff" d="M0 0"/></mask></svg>'):
+        symbolics.append({"text": key(text), "emblem": False, "want": sha(gen.symbolic_svg(text))})
 
     autos = []
     for name in ("id", "gitea", "home", "status", "gitea-mono", "immich-color", "files"):
@@ -220,6 +233,8 @@ def main():
                 add_built(e, None, variant, padded, places[0], thick)
             add_built(e, logos[(k + 1) % len(logos)], "kde", k % 2 == 0, places[(3 * k) % len(places)], thick)
             add_built(e, None, "kde", False, places[0], thick)
+            add_built(e, logos[k % len(logos)], "symbolic", k % 2 == 1, places[(3 * k + 1) % len(places)], thick)
+            add_built(e, None, "symbolic", False, places[0], thick)
             for keep in (False, True):
                 alone.append({"body": key(body), "thick": thick, "bbox": list(bbox), "keep": keep, "about": e[0].about,
                               "want": sha(ri.emblem_svg(tb, tuple(bbox), keep, e[0].about))})
@@ -230,17 +245,17 @@ def main():
         vb, body = gen.load_emblem(path)
         mono = re.sub(r'\sfill="(?!none")[^"]*"', "", body) if "data-keep-fill" in open(path).read() else None
         e = emblem(body, ri.measured(vb, body), f"the {row.emblem} emblem", row.color, row.color2, row.grey2, row.nudge, mono)
-        for i, variant in enumerate(("color",) if row.color_only else ("color", "dark", "light", "auto", "kde")):
+        for i, variant in enumerate(("color",) if row.color_only else ("color", "dark", "light", "auto", "kde", "symbolic")):
             add_built(e, logos[1 + i % 3], variant, i == 1, places[i % len(places)])
             add_built(e, None, variant, False, places[(i + 1) % len(places)])
     vb, body = gen.load_emblem(os.path.join(ri.ICONS, "emblems", "gitea.svg"))
     for color, color2, grey2 in (("@storage", None, "mid"), ("#123456", "#fedcba", None), ("@infra/warn", "#ffffff", "mid")):
         e = emblem(body, ri.measured(vb, body), "the gitea emblem", color, color2, grey2, (1.1, -20.0, 35.5))
-        for i, variant in enumerate(("color", "dark", "light", "auto", "kde")):
+        for i, variant in enumerate(("color", "dark", "light", "auto", "kde", "symbolic")):
             add_built(e, logos[i % len(logos)], variant, i == 2, places[(i + 3) % len(places)])
     for logo in logos[1:]:
         for variant, padded in (("color", False), ("dark", True), ("light", False), ("auto", False), ("auto", True),
-                                ("kde", False)):
+                                ("kde", False), ("symbolic", True)):
             add_built(None, logo, variant, padded, places[0])
 
     # Files of your own: fitting, preparing the text, cleaning, names.
@@ -321,6 +336,16 @@ def main():
                               "o": {k: spec_js(o.get(k)) for k in ("color", "logo", "emblem", "tone2")},
                               "layouts": [str(v) for v in layouts], "sizes": sizes, "formats": formats,
                               "animate": animate, "loop": loop, "duration": duration, "morphTo": morph_to, "want": ri.planned(a)})
+        # symbolic: SVG only and still, its name ending in -symbolic after any layout and padded
+        for padded, layouts in ((False, ["auto"]), (True, ["auto", "full", 16]), (False, [48, 24])):
+            a = SimpleNamespace(icon=stem, stem_name=stem, emblem=is_emblem, variant="symbolic", padded=padded and not is_emblem,
+                                color=None, logo_color=None, emblem_color=None, tone2_color=None, layouts=layouts,
+                                sizes=[256], formats=["svg"], out="", animate="none", loop=False, duration=None,
+                                morph_to=None, morph_color=None, morph_tone2_color=None)
+            plans.append({"morphColor": None, "morphTone2": None, "stem": stem, "emblem": is_emblem, "variant": "symbolic",
+                          "padded": a.padded, "o": {k: None for k in ("color", "logo", "emblem", "tone2")},
+                          "layouts": [str(v) for v in layouts], "sizes": [256], "formats": ["svg"], "animate": "none",
+                          "loop": False, "duration": None, "morphTo": None, "want": ri.planned(a)})
 
     # The morph target's colors: the icon's options with --morph-color and --morph-tone2-color over them.
     morph_colors = []
@@ -446,7 +471,7 @@ def main():
              [rng.randrange(-80000, 80000) / 16 for _ in range(200)]
     numbers = [{"x": v, "f3": f"{v:.3f}", "f4": f"{v:.4f}", "g": f"{v:g}", "g4": f"{v:.4g}", "js": ri.js_num(v)} for v in values]
 
-    out = {"colors": colors, "cfg": cfg, "recolor": recolor, "mono": mono_cases, "autos": autos, "kdes": kdes, "shades": shades, "built": built, "alone": alone,
+    out = {"colors": colors, "cfg": cfg, "recolor": recolor, "mono": mono_cases, "autos": autos, "kdes": kdes, "symbolics": symbolics, "shades": shades, "built": built, "alone": alone,
            "own": own, "texts": texts, "icondata": icondata, "plans": plans, "morphColors": morph_colors, "playTimes": play_times, "chains": chains, "frozen": frozen, "recipes": recipes, "layouts": layouts, "numbers": numbers,
            "anims": anims, "animTags": anim_tags, "colorSpecs": color_specs}
     path = os.path.join(HERE, "core", "src", "test", "resources", "fixtures.json")

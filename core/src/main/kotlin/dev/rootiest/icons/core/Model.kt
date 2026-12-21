@@ -51,6 +51,8 @@ data class IconEntry(
     val auto: Boolean = false,
     // a kde/ version: the dark version in KDE Plasma's color scheme classes, following the Plasma theme
     val kde: Boolean = false,
+    // a symbolic/ version: the kde version as a GNOME (GTK) symbolic icon, in the desktop theme's text color
+    val symbolic: Boolean = false,
     // false for an SVG-only icon (an -auto one: a raster cannot switch)
     val rasters: Boolean = true,
     val layouts: List<Int> = emptyList(),

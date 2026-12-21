@@ -14,6 +14,8 @@ fun colorTag(o: ColorOptions): String =
 
 // render-icon.py stem_of(): <icon>[-emblem]-<variant>[-<colors>][-padded].
 fun stemOf(base: String, emblem: Boolean, variant: String, padded: Boolean, o: ColorOptions): String {
+    // symbolic: GTK takes an icon as symbolic by its name, so it ends in -symbolic
+    if (variant == "symbolic") return "$base-${if (emblem) "emblem-" else ""}${if (padded) "padded-" else ""}symbolic"
     val tag = colorTag(o)
     return "$base-${if (emblem) "emblem-" else ""}$variant${if (tag.isNotEmpty()) "-$tag" else ""}${if (padded) "-padded" else ""}"
 }
@@ -23,12 +25,18 @@ fun stemOf(base: String, emblem: Boolean, variant: String, padded: Boolean, o: C
 fun plannedFiles(stem: String, layouts: List<String>, sizes: List<Int>, formats: List<String>, anim: String = ""): List<String> {
     val out = ArrayList<String>()
     for (lay in layouts) {
-        val name = stem + if (lay == "auto") "" else "-layout-$lay"
+        val name = layoutName(stem, lay)
         if ("svg" in formats) out.add("$name$anim.svg")
         for (size in sizes) for (f in listOf("png", "webp", "gif")) if (f in formats) out.add("$name${if (f != "png") anim else ""}-${size}px.$f")
         if ("ico" in formats) out.add("$name.ico")
     }
     return out
+}
+
+// render-icon.py layout_name(): a file's name without its extension, a layout's tag before a symbolic icon's -symbolic.
+fun layoutName(stem: String, lay: String): String {
+    val tag = if (lay == "auto") "" else "-layout-$lay"
+    return if (stem.endsWith("-symbolic")) stem.dropLast(9) + tag + "-symbolic" else stem + tag
 }
 
 // render-icon.py layouts_of(): the small layouts an icon SVG holds, largest first.

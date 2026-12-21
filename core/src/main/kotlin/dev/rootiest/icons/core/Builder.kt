@@ -136,6 +136,7 @@ fun variantColors(colors: VariantColors, variant: String, twoTone: Boolean): Col
 fun builtSvg(cfg: ComposeConfig, e: Emblem?, logo: Logo?, variant: String, padded: Boolean, place: Place = Place()): String {
     // kde: the dark version in KDE's classes, as the generator writes the published kde/ files
     if (variant == "kde") return kdeSvg(builtSvg(cfg, e, logo, "dark", padded, place))
+    if (variant == "symbolic") return symbolicSvg(builtSvg(cfg, e, logo, "dark", padded, place))
     val canvas = if (padded) cfg.viewBoxPadded else cfg.viewBox
     val c = variantColors(e?.colors ?: cfg.rootiestColors, variant, e?.twoTone == true)
     val mine = logo?.let { (if (variant != "color" && it.mono != null) it.mono else it.body) to it.transform }
