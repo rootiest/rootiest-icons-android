@@ -100,9 +100,17 @@ internal fun swatchColor(variant: String, background: PreviewBackground, dark: B
     PreviewBackground.Auto -> when (variant) {
         "dark" -> Mocha.Base
         "light" -> Color.White
-        "auto", "kde" -> if (dark) Mocha.Base else Color.White
+        "auto", "kde", "symbolic" -> if (dark) Mocha.Base else Color.White
         else -> if (dark) Mocha.Mantle else Latte.Mantle
     }
+}
+
+// A variant as a toggle names it: KDE and GTK (symbolic, short enough for six toggles across a phone) in capitals, the
+// others capitalized.
+internal fun variantLabel(variant: String): String = when (variant) {
+    "kde" -> "KDE"
+    "symbolic" -> "GTK"
+    else -> variant.replaceFirstChar(Char::uppercase)
 }
 
 // Whether a swatch is light (the checkerboard is), for text drawn on it.

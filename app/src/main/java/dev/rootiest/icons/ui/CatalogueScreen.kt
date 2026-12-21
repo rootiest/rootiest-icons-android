@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.rootiest.icons.STILL_VARIANTS
 import dev.rootiest.icons.Catalogue
 import dev.rootiest.icons.EmblemSubject
 import dev.rootiest.icons.IconSubject
@@ -194,11 +195,10 @@ private fun Filters(vm: IconsViewModel, index: Index) {
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
         )
+        // the six variants across the whole width; the light/dark toggle after the chips
+        Segmented(listOf("color", "auto", "dark", "light", "kde", "symbolic").map { it to variantLabel(it) }, vm.variant, Modifier.fillMaxWidth()) { vm.variant = it }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Segmented(listOf("color" to "Color", "auto" to "Auto", "dark" to "Dark", "light" to "Light", "kde" to "KDE"), vm.variant, Modifier.weight(1f)) { vm.variant = it }
-            SchemeToggle(vm)
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (listOf("all") + index.colors.categories.keys.filter { it != "neutral" }).forEach { cat ->
                 FilterChip(
                     selected = vm.category == cat,
@@ -210,6 +210,8 @@ private fun Filters(vm: IconsViewModel, index: Index) {
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = palette.Surface0, selectedLabelColor = palette.Text),
                 )
             }
+        }
+        SchemeToggle(vm)
         }
     }
 }
@@ -249,6 +251,7 @@ private fun IconTile(vm: IconsViewModel, e: IconEntry) {
     val variant = when {
         vm.variant == "auto" -> if (e.auto) "auto" else "color"
         vm.variant == "kde" -> if (e.kde) "kde" else "color"
+        vm.variant == "symbolic" -> if (e.symbolic) "symbolic" else "color"
         vm.variant in e.variants -> vm.variant
         else -> "color"
     }
@@ -266,7 +269,7 @@ private fun EmblemTile(vm: IconsViewModel, e: EmblemEntry) {
     val svg by produceState<String?>(null, e.name, mono) {
         value = runCatching {
             val text = vm.repo.svg("emblems/${e.name}.svg")
-            if (mono == "kde") emblemVariant(text, "kde")
+            if (mono in STILL_VARIANTS) emblemVariant(text, mono)
             else if (mono == "color" || e.keepFill) text else MONO.getValue(mono).let { recolor(text, it.first, it.second) }
         }.getOrNull()
     }

@@ -277,6 +277,7 @@ val MONO = mapOf("dark" to ("#ffffff" to "#000000"), "light" to ("#000000" to "#
 fun emblemVariant(text: String, variant: String): String = when (variant) {
     "auto" -> autoSvg(emblemVariant(text, "dark"), emblemVariant(text, "light"))
     "kde" -> kdeSvg(emblemVariant(text, "dark"))
+    "symbolic" -> symbolicSvg(emblemVariant(text, "dark"))
     in MONO -> MONO.getValue(variant).let { recolor(text, it.first, it.second) }
     else -> text
 }
@@ -290,8 +291,9 @@ val SCHEME_BLOCK = Regex("(<style id=\"(?:icon-colors|current-color-scheme)\"[^>
 // The generator's kde_svg(): an icon for KDE Plasma from one drawn white on dark (the dark variant, or an emblem
 // recolored white). KDE replaces a current-color-scheme block with its palette, so each color becomes a KDE class:
 // white and greys ColorScheme-Text (greys at their level as fill- and stroke-opacity, parts inside a dimmed one reset to
-// theirs), black ColorScheme-Background. Masks and clip paths keep their colors. The block keeps Breeze's colors for
-// anything but KDE, dark and (prefers-color-scheme) light.
+// theirs), black and an emblem's second tone (ColorScheme-Emblem2, drawn under the first, which leaves a hole for it:
+// a cut-out in one color) ColorScheme-Background. Masks and clip paths keep their colors. The block keeps Breeze's
+// colors for anything but KDE, dark and (prefers-color-scheme) light.
 private val KDE_COLORS = linkedMapOf("Text" to ("#fcfcfc" to "#232629"), "Background" to ("#2a2e32" to "#eff0f1"))
 private val KDE_PAINT = Regex("((?:fill|stroke|stop-color|color)\\s*(?:=\\s*\"|:\\s*))(#[0-9a-fA-F]{3,8})\\b")
 
@@ -331,7 +333,8 @@ fun kdeSvg(dark: String): String {
             val names = Regex("\\sclass=\"([^\"]*)\"").find(tok)?.groupValues?.get(1)?.split(Regex("\\s+"))?.filter { it.isNotEmpty() } ?: emptyList()
             val colored = names.filter { it in rules }
             val paint = KDE_PAINT.find(tok)
-            level = if (colored.isNotEmpty()) kdeLevel(rules.getValue(colored[0])) else paint?.let { kdeLevel(it.groupValues[2]) }
+            level = if ("ColorScheme-Emblem2" in names) 0
+                else if (colored.isNotEmpty()) kdeLevel(rules.getValue(colored[0])) else paint?.let { kdeLevel(it.groupValues[2]) }
             if (level != null) {
                 val kde = if (level < 5) "ColorScheme-Background" else "ColorScheme-Text"
                 used += kde.substring(12)
@@ -365,6 +368,113 @@ fun kdeSvg(dark: String): String {
     Regex("<defs\\b[^>]*?(?<!/)>").find(text)?.let { return text.substring(0, it.range.last + 1) + style + text.substring(it.range.last + 1) }
     val svg = Regex("<svg\\b[^>]*>").find(text) ?: return text
     return text.substring(0, svg.range.last + 1) + "<defs>$style</defs>" + text.substring(svg.range.last + 1)
+}
+// The generator's symbolic_svg(): a GNOME (GTK) symbolic icon from one drawn white on dark, as kdeSvg takes. GTK keeps
+// only the shapes and their opacity, fills a shape unless its own class marks a stroke, and has no background color:
+// the kde variant without its ColorScheme-Background parts (tone 2 becomes a hole), each ellipse, polygon, polyline and
+// line a path, each shape in GTK's classes (filled and stroked: one copy of each). KDE draws it in its theme too.
+private const val SYMBOLIC_FILL = "foreground-fill"
+private const val SYMBOLIC_STROKE = "stroke foreground-stroke transparent-fill"
+private val SHAPE_GEOMETRY = mapOf("ellipse" to listOf("cx", "cy", "rx", "ry"), "polygon" to listOf("points"),
+    "polyline" to listOf("points"), "line" to listOf("x1", "y1", "x2", "y2"))
+
+private fun fnum(v: String): Double =
+    Regex("^\\s*(-?\\d*\\.?\\d+(?:[eE][-+]?\\d+)?)").find(v)?.groupValues?.get(1)?.toDouble() ?: 0.0
+
+private fun num3(v: Double): String {
+    val t = pyFixed(v, 3).trimEnd('0').removeSuffix(".")
+    return if (t == "-0" || t.isEmpty()) "0" else t
+}
+
+private fun asPath(tok0: String, name: String): String {
+    var tok = tok0
+    val geo = SHAPE_GEOMETRY.getValue(name)
+    val vals = geo.associateWith { k -> Regex("\\s$k=\"([^\"]*)\"").find(tok)?.groupValues?.get(1) ?: "0" }
+    val d = when (name) {
+        "ellipse" -> {
+            val (cx, cy, rx, ry) = listOf("cx", "cy", "rx", "ry").map { fnum(vals.getValue(it)) }
+            "M${num3(cx - rx)} ${num3(cy)}A${num3(rx)} ${num3(ry)} 0 1 0 ${num3(cx + rx)} ${num3(cy)}" +
+                "A${num3(rx)} ${num3(ry)} 0 1 0 ${num3(cx - rx)} ${num3(cy)}Z"
+        }
+        "line" -> "M${vals["x1"]} ${vals["y1"]}L${vals["x2"]} ${vals["y2"]}"
+        else -> {
+            val pts = Regex("-?[\\d.]+(?:e-?\\d+)?").findAll(vals.getValue("points")).map { it.value }.toList()
+            val pairs = (0 until pts.size - 1 step 2).map { "${pts[it]} ${pts[it + 1]}" }
+            if (pairs.isNotEmpty()) "M" + pairs.joinToString("L") + (if (name == "polygon") "Z" else "") else "M0 0"
+        }
+    }
+    for (k in geo) tok = Regex("\\s$k=\"[^\"]*\"").replace(tok, "")
+    return Regex("^<$name\\b").replaceFirst(tok, Regex.escapeReplacement("<path d=\"$d\""))
+}
+
+private fun paintOf(tok: String, prop: String): String? {
+    Regex("\\sstyle=\"([^\"]*)\"").find(tok)?.let { st ->
+        Regex("(?:^|;)\\s*$prop\\s*:\\s*([^;]+)").find(st.groupValues[1])?.let { return it.groupValues[1].trim() }
+    }
+    return Regex("\\s$prop=\"([^\"]*)\"").find(tok)?.groupValues?.get(1)?.trim()
+}
+
+private fun addClass(tok: String, cls: String): String {
+    Regex("\\sclass=\"([^\"]*)\"").find(tok)?.let { m ->
+        return tok.replaceRange(m.range, " class=\"${(m.groupValues[1] + " " + cls).trim()}\"")
+    }
+    val t = Regex("^<[\\w:-]+").find(tok) ?: return tok
+    return tok.replaceRange(t.range, "${t.value} class=\"$cls\"")
+}
+
+private fun setPaint(tok0: String, prop: String, value: String): String {
+    var tok = Regex("\\s$prop=\"[^\"]*\"").replace(tok0, "")
+    tok = Regex("\\sstyle=\"([^\"]*)\"").replace(tok) { m ->
+        " style=\"" + Regex("(?:^|;)\\s*$prop\\s*:[^;]*").replace(m.groupValues[1], "").trim(';') + "\""
+    }
+    tok = tok.replace(" style=\"\"", "")
+    val t = Regex("^<[\\w:-]+").find(tok) ?: return tok
+    return tok.replaceRange(t.range, "${t.value} $prop=\"$value\"")
+}
+
+fun symbolicSvg(dark: String): String {
+    val out = StringBuilder()
+    val stack = ArrayList<Pair<String, String>>().apply { add("black" to "none") }
+    var drop = 0
+    var defs = 0
+    for (tok0 in splitTags(kdeSvg(dark))) {
+        var tok = tok0
+        val tag = if (tok.startsWith("<") && !tok.startsWith("<!") && !tok.startsWith("<?")) Regex("^<(/?)([\\w:-]+)").find(tok) else null
+        if (tag == null) { if (drop == 0) out.append(tok); continue }
+        var name = tag.groupValues[2]
+        val closed = tok.endsWith("/>")
+        if (tag.groupValues[1].isNotEmpty()) {
+            if (drop > 0) { drop--; continue }
+            if (name == "mask" || name == "clipPath") defs--
+            if (stack.size > 1 && name != "style") stack.removeAt(stack.size - 1)
+            out.append(tok)
+            continue
+        }
+        if (drop > 0) { if (!closed) drop++; continue }
+        if ("ColorScheme-Background" in (Regex("\\sclass=\"([^\"]*)\"").find(tok)?.groupValues?.get(1) ?: "")) {
+            if (!closed) drop++ // tone 2 and black parts: holes
+            continue
+        }
+        val line = name == "line" // no area: only ever stroked
+        if (name in SHAPE_GEOMETRY) { tok = asPath(tok, name); name = "path" }
+        var (fill, stroke) = stack.last()
+        fill = paintOf(tok, "fill")?.takeIf { it.isNotEmpty() } ?: fill
+        stroke = paintOf(tok, "stroke")?.takeIf { it.isNotEmpty() } ?: stroke
+        if (name == "style") { out.append(tok); continue }
+        if ((name == "mask" || name == "clipPath") && !closed) defs++
+        if ((name == "rect" || name == "circle" || name == "path") && defs == 0) {
+            val filled = fill != "none" && fill != "transparent" && !line
+            val stroked = stroke != "none" && stroke != "transparent"
+            if (filled && stroked && closed) {
+                out.append(addClass(setPaint(tok, "stroke", "none"), SYMBOLIC_FILL))
+                tok = addClass(setPaint(Regex("\\sid=\"[^\"]*\"").replace(tok, ""), "fill", "none"), SYMBOLIC_STROKE)
+            } else if (stroked && !filled) tok = addClass(tok, SYMBOLIC_STROKE)
+            else if (filled) tok = addClass(tok, SYMBOLIC_FILL)
+        }
+        if (!closed) stack.add(fill to stroke)
+        out.append(tok)
+    }
+    return Regex("\\.ColorScheme-Background\\{color:#[0-9a-fA-F]+\\}").replace(out.toString(), "")
 }
 private const val COLOR_PROPS = "fill|stroke|stop-color|flood-color|lighting-color|color"
 private val TAG_COLOR = Regex("\\s($COLOR_PROPS)=\"(#[0-9a-fA-F]{3,8}\\b)\"")

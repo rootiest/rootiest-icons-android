@@ -51,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import dev.rootiest.icons.STILL_VARIANTS
 import dev.rootiest.icons.BadgeSubject
 import dev.rootiest.icons.ChainState
 import dev.rootiest.icons.Choices
@@ -139,7 +140,7 @@ internal fun rememberMoving(vm: IconsViewModel, s: Source, c: Choices, d: Drawn?
     val rebuilt = (whole && (c.mine || subject is OwnLogoSubject) && logo != null) || (whole && c.placedElsewhere)
     val targets = when {
         whole -> studio.index.icons.filter {
-            !(subject is IconSubject && it.name == subject.entry.name) && (if (c.variant == "auto") it.auto else if (c.variant == "kde") it.kde else c.variant in it.variants) &&
+            !(subject is IconSubject && it.name == subject.entry.name) && (if (c.variant == "auto") it.auto else if (c.variant == "kde") it.kde else if (c.variant == "symbolic") it.symbolic else c.variant in it.variants) &&
                 (!c.padded || it.padded) &&
                 (!rebuilt || (it.build != null && !it.build!!.colorOnly))
         }.map { it.name }
@@ -213,10 +214,10 @@ internal fun RenderPanel(vm: IconsViewModel, s: Source, d: Drawn, c: Choices, mo
     var durationText by remember(s) { mutableStateOf(c.duration?.let { fmtG(it) } ?: "") }
     val durationOk = durationText.isBlank() || durationText.trim().toDoubleOrNull()?.let { it in 0.2..60.0 } == true
     val (animation, targets) = moving
-    // auto: dark and light in one SVG, which a raster cannot be, so an SVG is all it makes (render-icon.py); kde too,
-    // which KDE colors from its theme as it draws it, and still
-    val svgOnly = c.variant == "auto" || c.variant == "kde"
-    val still = c.variant == "kde"
+    // auto: dark and light in one SVG, which a raster cannot be, so an SVG is all it makes (render-icon.py); kde and
+    // symbolic too, which the desktop colors from its theme as it draws them, and still
+    val still = c.variant in STILL_VARIANTS
+    val svgOnly = c.variant == "auto" || still
     val formats = if (svgOnly) listOf("svg") else c.formats
     val previewLight = !previewDark(vm) // the results drawn in the mode the previews show
     val looping = c.animate in LOOPABLE
@@ -270,8 +271,11 @@ internal fun RenderPanel(vm: IconsViewModel, s: Source, d: Drawn, c: Choices, mo
                 }
             }
             if (svgOnly) {
-                Text(if (still) "SVG only, and still: KDE colors it from the Plasma theme as it draws it, which a raster " +
+                Text(if (c.variant == "kde") "SVG only, and still: KDE colors it from the Plasma theme as it draws it, which a raster " +
                     "cannot do. Pick dark or light for PNG, WebP, ICO or GIF."
+                    else if (still) "SVG only, and still: GNOME and other GTK desktops color it from the theme as they draw it, " +
+                    "which a raster cannot do, and take it as symbolic by its name, which ends in -symbolic. Pick dark or light " +
+                    "for PNG, WebP, ICO or GIF."
                     else "SVG only: auto switches between the dark and light versions with the viewer's mode, which a raster " +
                     "cannot do. Pick dark or light for PNG, WebP, ICO or GIF.", style = MaterialTheme.typography.bodySmall, color = palette.Subtext0)
             } else Field("Sizes") {

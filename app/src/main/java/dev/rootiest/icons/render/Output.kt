@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import dev.rootiest.icons.core.ColorSpec
+import dev.rootiest.icons.core.layoutName
 import dev.rootiest.icons.core.NamedBytes
 import dev.rootiest.icons.core.animateSvg
 import dev.rootiest.icons.core.animationTag
@@ -79,7 +80,7 @@ suspend fun renderFiles(
 ): List<Rendered> {
     val out = ArrayList<Rendered>()
     for (lay in layouts) {
-        val name = stem + if (lay == "auto") "" else "-layout-$lay"
+        val name = layoutName(stem, lay)
         val one = if (lay == "auto" || small.isEmpty()) text else singleLayoutSvg(text, lay)
         val target = animation.target?.let { if (lay != "auto" && layoutsOf(it).isNotEmpty()) singleLayoutSvg(it, lay) else it }
         val moving = animation.svg(one, lay, target)

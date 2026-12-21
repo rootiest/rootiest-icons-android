@@ -6,7 +6,8 @@ native app. Browse the Rootiest logo, service icons, status icons and emblems; b
 on a logo of your own; and render any of it at any size, in any layout and color, to PNG, WebP, ICO, SVG or GIF, even an
 SVG, WebP or GIF that draws itself, beats like a heart monitor, pulses, spins, shakes, pops, shines or morphs into
 another icon. Preview any icon in light or
-dark mode, save the auto versions that switch by themselves or the KDE versions that follow the Plasma theme, and read
+dark mode, save the auto versions that switch by themselves or the KDE and GNOME (GTK) versions that follow the desktop theme,
+and read
 Drawn with Math, the site's interactive tour of
 SVG, without leaving the app.
 

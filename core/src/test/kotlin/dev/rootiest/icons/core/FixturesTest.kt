@@ -101,6 +101,12 @@ class FixturesTest {
         c.str("want")!! to sha(if (c.getValue("emblem").jsonPrimitive.boolean) emblemVariant(text, "kde") else kdeSvg(text))
     })
 
+    @Test
+    fun symbolicVariant() = check("symbolic", cases("symbolics").map { c ->
+        val text = c.text("text")!!
+        c.str("want")!! to sha(if (c.getValue("emblem").jsonPrimitive.boolean) emblemVariant(text, "symbolic") else symbolicSvg(text))
+    })
+
     private fun emblem(e: JsonObject, thick: Double?) = Emblem(
         body = e.text("body")!!.let { if (thick != null) thicken(it, thick) else it },
         bbox = e.nums("bbox"), about = e.str("about")!!, colors = IndexJson.decodeFromJsonElement(e.getValue("colors")),
