@@ -427,7 +427,7 @@ private fun morphD(polys: List<List<Pt>>, places: Int) =
     polys.joinToString("") { p -> "M" + p.joinToString("L") { "${pyFixed(it.first, places)} ${pyFixed(it.second, places)}" } + "Z" }
 
 private fun emblemColors(text: String, part: String = "Emblem"): Pair<String, String>? {
-    val css = Regex("<style id=\"current-color-scheme\"[^>]*>([\\s\\S]*?)</style>").find(text)?.groupValues?.get(1) ?: ""
+    val css = Regex("<style id=\"(?:icon-colors|current-color-scheme)\"[^>]*>([\\s\\S]*?)</style>").find(text)?.groupValues?.get(1) ?: ""
     val media = Regex("@media \\(prefers-color-scheme: light\\)\\{([\\s\\S]*)\\}").find(css)
     val base = if (media != null) css.substring(0, media.range.first) else css
     val rule = Regex("\\.ColorScheme-$part\\{color:(#[0-9a-fA-F]+)\\}")
@@ -556,7 +556,7 @@ fun morphSvg(svgText: String, targetText: String, duration: Double, loop: Boolea
     }
     val bDefsM = Regex("<defs>([\\s\\S]*?)</defs>").find(bText)
     val bDefs = bDefsM?.let { renamedTarget(it.groupValues[1].replace(Regex("\\s*<style\\b[^>]*>[\\s\\S]*?</style>"), ""), bIds, "-to").trim() } ?: ""
-    val bCss = Regex("<style id=\"current-color-scheme\"[^>]*>([\\s\\S]*?)</style>").find(bText)?.let { renamedTarget(it.groupValues[1].trim(), bIds, "-to") } ?: ""
+    val bCss = Regex("<style id=\"(?:icon-colors|current-color-scheme)\"[^>]*>([\\s\\S]*?)</style>").find(bText)?.let { renamedTarget(it.groupValues[1].trim(), bIds, "-to") } ?: ""
     val ca0 = emblemColors(aText)
     val cb0 = emblemColors(bText)
     val ca = ca0 ?: cb0 ?: ("#000000" to "#000000")

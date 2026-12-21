@@ -165,9 +165,11 @@ fun shifted(hex: String, dl: Double): String {
 }
 
 // render-icon.py mode_pair(): one option's color for dark and for light backgrounds, [dark, light]: a pair as given, a
-// category's logo color or a hex color moved autoShift each way.
+// category's logo color or a hex color moved autoShift each way (one that already switches, accent or neutral, as it
+// is).
 fun modePair(colors: Colors, spec: ColorSpec): List<String> {
     if (spec.isPair) return listOf(spec.value, spec.light!!)
+    if (spec.isCategory) shades(colors, spec).getValue("Accent").let { if (it[0] != it[1]) return it }  // accent, neutral
     val one = if (spec.isCategory) shades(colors, spec).getValue("Accent")[0] else spec.value
     return listOf(shifted(one, colors.hex.autoShift), shifted(one, -colors.hex.autoShift))
 }
@@ -222,9 +224,9 @@ fun iconParts(colors: Colors, o: ColorOptions, variant: String = "color"): Map<S
     return parts
 }
 
-// render-icon.py icon_recolored(): the current-color-scheme block rewritten for these colors.
+// render-icon.py icon_recolored(): the icon-colors block rewritten for these colors.
 fun iconRecolored(colors: Colors, text: String, o: ColorOptions, variant: String = "color"): String {
-    val m = Regex("(<style id=\"current-color-scheme\"[^>]*>)([\\s\\S]*?)(</style>)").find(text) ?: return text
+    val m = SCHEME_BLOCK.find(text) ?: return text
     val css = m.groupValues[2]
     val media = Regex("@media \\(prefers-color-scheme: light\\)\\{([\\s\\S]*)\\}").find(css)
     val baseCss = if (media != null) css.substring(0, media.range.first) else css
@@ -270,14 +272,100 @@ fun emblemRecolored(colors: Colors, text: String, o: ColorOptions, variant: Stri
 val MONO = mapOf("dark" to ("#ffffff" to "#000000"), "light" to ("#000000" to "#ffffff"))
 
 // render-icon.py source_text() for an emblem alone: dark or light, white or black (MONO); auto, both in one file,
-// following the viewer's mode (autoSvg). The color variant, and any other, is the text as it is.
+// following the viewer's mode (autoSvg); kde, the white one in KDE's classes (kdeSvg). The color variant, and any
+// other, is the text as it is.
 fun emblemVariant(text: String, variant: String): String = when (variant) {
     "auto" -> autoSvg(emblemVariant(text, "dark"), emblemVariant(text, "light"))
+    "kde" -> kdeSvg(emblemVariant(text, "dark"))
     in MONO -> MONO.getValue(variant).let { recolor(text, it.first, it.second) }
     else -> text
 }
 
 private const val LIGHT_MEDIA = "@media (prefers-color-scheme: light)"
+// An icon's colors block: id icon-colors, or current-color-scheme in icons published before rootiest-icons moved off the
+// id KDE takes over (its make-emblem-icons.py SCHEME_ID).
+val SCHEME_ID_RE = Regex("id=\"(?:icon-colors|current-color-scheme)\"")
+val SCHEME_BLOCK = Regex("(<style id=\"(?:icon-colors|current-color-scheme)\"[^>]*>)([\\s\\S]*?)(</style>)")
+
+// The generator's kde_svg(): an icon for KDE Plasma from one drawn white on dark (the dark variant, or an emblem
+// recolored white). KDE replaces a current-color-scheme block with its palette, so each color becomes a KDE class:
+// white and greys ColorScheme-Text (greys at their level as fill- and stroke-opacity, parts inside a dimmed one reset to
+// theirs), black ColorScheme-Background. Masks and clip paths keep their colors. The block keeps Breeze's colors for
+// anything but KDE, dark and (prefers-color-scheme) light.
+private val KDE_COLORS = linkedMapOf("Text" to ("#fcfcfc" to "#232629"), "Background" to ("#2a2e32" to "#eff0f1"))
+private val KDE_PAINT = Regex("((?:fill|stroke|stop-color|color)\\s*(?:=\\s*\"|:\\s*))(#[0-9a-fA-F]{3,8})\\b")
+
+private fun kdeLevel(color: String): Int {
+    var x = color.removePrefix("#")
+    x = if (x.length == 3 || x.length == 4) x.take(3).map { "$it$it" }.joinToString("") else x.take(6)
+    return (listOf(0, 2, 4).maxOf { x.substring(it, it + 2).toInt(16) } * 100 + 127) / 255
+}
+
+fun kdeSvg(dark: String): String {
+    val rules = LinkedHashMap<String, String>()
+    SCHEME_BLOCK.find(dark)?.let { m ->
+        Regex("\\.(ColorScheme-\\w+)\\{color:(#[0-9a-fA-F]+)\\}").findAll(m.groupValues[2].split("@media")[0])
+            .forEach { rules[it.groupValues[1]] = it.groupValues[2] }
+    }
+    val used = HashSet<String>()
+    val out = StringBuilder()
+    val stack = ArrayList<Int>().apply { add(100) }
+    var skip = 0
+    for (tok0 in splitTags(dark)) {
+        var tok = tok0
+        val tag = Regex("^</?([\\w:-]+)").find(tok)
+        if (!tok.startsWith("<") || tok.startsWith("<!") || tok.startsWith("<?") || tag == null) { out.append(tok); continue }
+        val name = tag.groupValues[1]
+        if (tok.startsWith("</")) {
+            if (name == "mask" || name == "clipPath") skip--
+            if (stack.size > 1 && name != "style" && name != "svg") stack.removeAt(stack.size - 1)
+            out.append(tok)
+            continue
+        }
+        val closed = tok.endsWith("/>")
+        if (name == "svg" || name == "style") { out.append(tok); continue }
+        if ((name == "mask" || name == "clipPath") && !closed) skip++
+        var level: Int? = null
+        val inherited = stack.last()
+        if (skip == 0) {
+            val names = Regex("\\sclass=\"([^\"]*)\"").find(tok)?.groupValues?.get(1)?.split(Regex("\\s+"))?.filter { it.isNotEmpty() } ?: emptyList()
+            val colored = names.filter { it in rules }
+            val paint = KDE_PAINT.find(tok)
+            level = if (colored.isNotEmpty()) kdeLevel(rules.getValue(colored[0])) else paint?.let { kdeLevel(it.groupValues[2]) }
+            if (level != null) {
+                val kde = if (level < 5) "ColorScheme-Background" else "ColorScheme-Text"
+                used += kde.substring(12)
+                val kept = names.filter { it !in rules && !it.startsWith("ColorScheme-") }
+                tok = KDE_PAINT.replace(tok, "$1currentColor")
+                tok = Regex("\\sclass=\"[^\"]*\"").replace(tok, "")
+                tok = Regex("\\s(?:fill|stroke)-opacity=\"[^\"]*\"").replace(tok, "")
+                var attrs = " class=\"${(kept + kde).joinToString(" ")}\""
+                if (kde.endsWith("Background")) level = 100
+                if (level != inherited) {
+                    val o = fmtG(level / 100.0)
+                    attrs += " fill-opacity=\"$o\" stroke-opacity=\"$o\""
+                }
+                Regex("^<[\\w:-]+").find(tok)?.let { t -> tok = tok.replaceRange(t.range, t.value + attrs) }
+            }
+        }
+        if (!closed) stack.add(level ?: inherited)
+        out.append(tok)
+    }
+    val text = out.toString()
+    val order = KDE_COLORS.keys.filter { it in used }
+    val css = order.joinToString("") { ".ColorScheme-$it{color:${KDE_COLORS.getValue(it).first}}" } +
+        "@media (prefers-color-scheme: light){" + order.joinToString("") { ".ColorScheme-$it{color:${KDE_COLORS.getValue(it).second}}" } + "}"
+    SCHEME_BLOCK.find(text)?.let { b ->
+        val body = b.groupValues[2]
+        return text.substring(0, b.range.first) + "<style id=\"current-color-scheme\" type=\"text/css\">" +
+            body.takeWhile { it.isWhitespace() } + css + body.takeLastWhile { it.isWhitespace() } + "</style>" +
+            text.substring(b.range.last + 1)
+    }
+    val style = "<style id=\"current-color-scheme\" type=\"text/css\">$css</style>"
+    Regex("<defs\\b[^>]*?(?<!/)>").find(text)?.let { return text.substring(0, it.range.last + 1) + style + text.substring(it.range.last + 1) }
+    val svg = Regex("<svg\\b[^>]*>").find(text) ?: return text
+    return text.substring(0, svg.range.last + 1) + "<defs>$style</defs>" + text.substring(svg.range.last + 1)
+}
 private const val COLOR_PROPS = "fill|stroke|stop-color|flood-color|lighting-color|color"
 private val TAG_COLOR = Regex("\\s($COLOR_PROPS)=\"(#[0-9a-fA-F]{3,8}\\b)\"")
 private val STYLE_COLOR = Regex("(?:^|;)\\s*($COLOR_PROPS)\\s*:\\s*(#[0-9a-fA-F]{3,8}\\b)")
@@ -347,7 +435,7 @@ fun autoSvg(dark: String, light: String): String {
         val d = ds[i]
         val l = ls[i]
         val inStyle = i > 0 && ds[i - 1].startsWith("<style")
-        if (inStyle && "id=\"current-color-scheme\"" in ds[i - 1]) scheme = i
+        if (inStyle && SCHEME_ID_RE.containsMatchIn(ds[i - 1])) scheme = i
         if (d == l) continue
         if (HEX_RE.replace(d, "#") != HEX_RE.replace(l, "#") || (inStyle && "prefers-color-scheme" in d)) differ()
         if (d.startsWith("<")) {
@@ -369,7 +457,7 @@ fun autoSvg(dark: String, light: String): String {
     val tagged = classes.map { (k, cls) -> ".$cls{${k.second}}" }
     if (tagged.isNotEmpty() && scheme == null) {
         // no stylesheet for the colors yet: one, in the defs (made if there are none)
-        val style = "<style id=\"current-color-scheme\" type=\"text/css\">$base$LIGHT_MEDIA{${tagged.joinToString("")}}</style>"
+        val style = "<style id=\"icon-colors\" type=\"text/css\">$base$LIGHT_MEDIA{${tagged.joinToString("")}}</style>"
         val at = out.indexOfFirst { DEFS_OPEN.matches(it) && !it.endsWith("/>") }
         if (at < 0) {
             val svg = out.indexOfFirst { it.startsWith("<svg") }

@@ -100,7 +100,7 @@ internal fun swatchColor(variant: String, background: PreviewBackground, dark: B
     PreviewBackground.Auto -> when (variant) {
         "dark" -> Mocha.Base
         "light" -> Color.White
-        "auto" -> if (dark) Mocha.Base else Color.White
+        "auto", "kde" -> if (dark) Mocha.Base else Color.White
         else -> if (dark) Mocha.Mantle else Latte.Mantle
     }
 }

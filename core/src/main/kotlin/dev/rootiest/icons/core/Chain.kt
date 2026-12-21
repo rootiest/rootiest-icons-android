@@ -249,7 +249,7 @@ fun frozen(svgText: String, t: Double): String {
     text = Regex("(<path\\b[^>]*?)\\sd=\"[^\"]*\"([^>]*)>\\s*<animate attributeName=\"d\"([^>]*)/>\\s*</path>").replace(text) { mm ->
         "${mm.groupValues[1]} d=\"${smilD(mm.groupValues[3], t, precise = true)}\"${mm.groupValues[2]}/>"
     }
-    return Regex("(<style id=\"current-color-scheme\"[^>]*>\\s*)([\\s\\S]*?)(\\s*</style>)").replace(text) { mm ->
+    return Regex("(<style id=\"(?:icon-colors|current-color-scheme)\"[^>]*>\\s*)([\\s\\S]*?)(\\s*</style>)").replace(text) { mm ->
         val body = mm.groupValues[2]
         val media = body.indexOf("@media (prefers-color-scheme: light)")
         var base = if (media >= 0) body.substring(0, media) else body
