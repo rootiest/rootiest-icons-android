@@ -94,7 +94,7 @@ private fun logoGroup(body: String, transform: String, mask: String = "") =
 // The generator's custom_logo_svg(): a logo of your own on its own.
 fun customLogoSvg(vb: String, body: String, transform: String, color: String) =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"$vb\">\n  <defs>\n" +
-        "    <style id=\"current-color-scheme\" type=\"text/css\">\n      .ColorScheme-Accent{color:$color}\n    </style>\n" +
+        "    <style id=\"icon-colors\" type=\"text/css\">\n      .ColorScheme-Accent{color:$color}\n    </style>\n" +
         "  </defs>\n  ${logoGroup(body, transform)}\n</svg>\n"
 
 // The generator's compose() with masked_layouts(): a whole icon, its five layouts switched by size.
@@ -116,7 +116,7 @@ fun compose(cfg: ComposeConfig, logoVb: String, body: String, places: List<Place
             "\n  </g>"
     }
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"$logoVb\">\n  <defs>\n" +
-        "    <style id=\"current-color-scheme\" type=\"text/css\">\n" +
+        "    <style id=\"icon-colors\" type=\"text/css\">\n" +
         "      .ColorScheme-Accent{color:${c.logo}}.ColorScheme-Emblem{color:${c.emblem}}$tone2\n    </style>\n" +
         "    <style id=\"sizes\" type=\"text/css\">${cfg.sizeCss}</style>$masks\n  </defs>$groups\n</svg>\n"
 }
@@ -134,6 +134,8 @@ fun variantColors(colors: VariantColors, variant: String, twoTone: Boolean): Col
 // render-icon.py built_svg(): emblem e (null: your logo alone) on the Rootiest logo (logo null) or yours, in a
 // variant, padded or not, at a place, which adds to the emblem's own nudges.
 fun builtSvg(cfg: ComposeConfig, e: Emblem?, logo: Logo?, variant: String, padded: Boolean, place: Place = Place()): String {
+    // kde: the dark version in KDE's classes, as the generator writes the published kde/ files
+    if (variant == "kde") return kdeSvg(builtSvg(cfg, e, logo, "dark", padded, place))
     val canvas = if (padded) cfg.viewBoxPadded else cfg.viewBox
     val c = variantColors(e?.colors ?: cfg.rootiestColors, variant, e?.twoTone == true)
     val mine = logo?.let { (if (variant != "color" && it.mono != null) it.mono else it.body) to it.transform }
@@ -158,7 +160,7 @@ fun emblemSvg(cfg: ComposeConfig, body: String, bbox: List<Double>, keep: Boolea
     val side = max(bw, bh)
     val view = listOf(bx - (side - bw) / 2, by - (side - bh) / 2, side, side).joinToString(" ") { fmtG(it, 4) }
     return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"$view\"${if (keep) " data-keep-fill=\"\"" else ""}>\n" +
-        "  <!-- ${about.replace("--", "-")}. -->\n  <defs>\n    <style id=\"current-color-scheme\" type=\"text/css\">\n" +
+        "  <!-- ${about.replace("--", "-")}. -->\n  <defs>\n    <style id=\"icon-colors\" type=\"text/css\">\n" +
         "      .ColorScheme-Emblem{color:${cfg.logoRed}}\n    </style>\n  </defs>\n" +
         "  <g fill=\"currentColor\" class=\"ColorScheme-Emblem\">$body</g>\n</svg>\n"
 }

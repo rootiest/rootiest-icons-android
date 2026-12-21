@@ -139,7 +139,7 @@ internal fun rememberMoving(vm: IconsViewModel, s: Source, c: Choices, d: Drawn?
     val rebuilt = (whole && (c.mine || subject is OwnLogoSubject) && logo != null) || (whole && c.placedElsewhere)
     val targets = when {
         whole -> studio.index.icons.filter {
-            !(subject is IconSubject && it.name == subject.entry.name) && (if (c.variant == "auto") it.auto else c.variant in it.variants) &&
+            !(subject is IconSubject && it.name == subject.entry.name) && (if (c.variant == "auto") it.auto else if (c.variant == "kde") it.kde else c.variant in it.variants) &&
                 (!c.padded || it.padded) &&
                 (!rebuilt || (it.build != null && !it.build!!.colorOnly))
         }.map { it.name }
@@ -213,8 +213,10 @@ internal fun RenderPanel(vm: IconsViewModel, s: Source, d: Drawn, c: Choices, mo
     var durationText by remember(s) { mutableStateOf(c.duration?.let { fmtG(it) } ?: "") }
     val durationOk = durationText.isBlank() || durationText.trim().toDoubleOrNull()?.let { it in 0.2..60.0 } == true
     val (animation, targets) = moving
-    // auto: dark and light in one SVG, which a raster cannot be, so an SVG is all it makes (render-icon.py)
-    val svgOnly = c.variant == "auto"
+    // auto: dark and light in one SVG, which a raster cannot be, so an SVG is all it makes (render-icon.py); kde too,
+    // which KDE colors from its theme as it draws it, and still
+    val svgOnly = c.variant == "auto" || c.variant == "kde"
+    val still = c.variant == "kde"
     val formats = if (svgOnly) listOf("svg") else c.formats
     val previewLight = !previewDark(vm) // the results drawn in the mode the previews show
     val looping = c.animate in LOOPABLE
@@ -268,7 +270,9 @@ internal fun RenderPanel(vm: IconsViewModel, s: Source, d: Drawn, c: Choices, mo
                 }
             }
             if (svgOnly) {
-                Text("SVG only: auto switches between the dark and light versions with the viewer's mode, which a raster " +
+                Text(if (still) "SVG only, and still: KDE colors it from the Plasma theme as it draws it, which a raster " +
+                    "cannot do. Pick dark or light for PNG, WebP, ICO or GIF."
+                    else "SVG only: auto switches between the dark and light versions with the viewer's mode, which a raster " +
                     "cannot do. Pick dark or light for PNG, WebP, ICO or GIF.", style = MaterialTheme.typography.bodySmall, color = palette.Subtext0)
             } else Field("Sizes") {
                 OutlinedTextField(
@@ -301,7 +305,7 @@ internal fun RenderPanel(vm: IconsViewModel, s: Source, d: Drawn, c: Choices, mo
                     TextButton(onClick = { change(c.copy(chain = c.chainBack.lastOrNull(), chainBack = c.chainBack.dropLast(1))) }) { Text("Undo") }
                 }
             }
-            Field("Animation") {
+            if (!still) Field("Animation") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ANIMATIONS.forEach { a ->
@@ -429,7 +433,7 @@ internal fun RenderPanel(vm: IconsViewModel, s: Source, d: Drawn, c: Choices, mo
                 },
             ) { Text(if (busy) "Rendering…" else if (files.size > 1) "Render ${files.size} files" else "Render") }
             // Then another animation: this render (its SVG, the still it ends on) becomes what the next one continues.
-            OutlinedButton(
+            if (!still) OutlinedButton(
                 enabled = problem == null && !busy && c.animate != "none",
                 onClick = {
                     val target = moving.target

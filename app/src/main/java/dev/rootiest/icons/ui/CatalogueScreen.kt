@@ -61,6 +61,7 @@ import dev.rootiest.icons.core.EmblemEntry
 import dev.rootiest.icons.core.IconEntry
 import dev.rootiest.icons.core.Index
 import dev.rootiest.icons.core.MONO
+import dev.rootiest.icons.core.emblemVariant
 import dev.rootiest.icons.core.recolor
 import dev.rootiest.icons.ui.theme.palette
 
@@ -194,7 +195,7 @@ private fun Filters(vm: IconsViewModel, index: Index) {
             modifier = Modifier.fillMaxWidth(),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Segmented(listOf("color" to "Color", "auto" to "Auto", "dark" to "Dark", "light" to "Light"), vm.variant, Modifier.weight(1f)) { vm.variant = it }
+            Segmented(listOf("color" to "Color", "auto" to "Auto", "dark" to "Dark", "light" to "Light", "kde" to "KDE"), vm.variant, Modifier.weight(1f)) { vm.variant = it }
             SchemeToggle(vm)
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -247,6 +248,7 @@ private fun IconTile(vm: IconsViewModel, e: IconEntry) {
     // an icon made in color only shows that one, on the color background
     val variant = when {
         vm.variant == "auto" -> if (e.auto) "auto" else "color"
+        vm.variant == "kde" -> if (e.kde) "kde" else "color"
         vm.variant in e.variants -> vm.variant
         else -> "color"
     }
@@ -264,7 +266,8 @@ private fun EmblemTile(vm: IconsViewModel, e: EmblemEntry) {
     val svg by produceState<String?>(null, e.name, mono) {
         value = runCatching {
             val text = vm.repo.svg("emblems/${e.name}.svg")
-            if (mono == "color" || e.keepFill) text else MONO.getValue(mono).let { recolor(text, it.first, it.second) }
+            if (mono == "kde") emblemVariant(text, "kde")
+            else if (mono == "color" || e.keepFill) text else MONO.getValue(mono).let { recolor(text, it.first, it.second) }
         }.getOrNull()
     }
     Tile(svg, variant, vm, e.name, e.title, e.name, dark = dark, badge = variant == "auto" && !e.keepFill) { vm.open(Route.Detail(EmblemSubject(e))) }

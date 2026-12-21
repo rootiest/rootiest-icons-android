@@ -72,8 +72,9 @@ class Source(
     val row: String?, // the published icon whose manifest row builds it, for a published emblem
     val cliName: String, // the emblem as render-rootiest-icons names it
     val details: List<Pair<String, String>>,
-    // auto: dark and light in one SVG, following the viewer's mode (render-icon.py --variant auto)
-    val variants: List<String> = listOf("color", "auto", "dark", "light"),
+    // auto: dark and light in one SVG, following the viewer's mode (render-icon.py --variant auto); kde: for KDE
+    // Plasma, in its theme's colors (--variant kde)
+    val variants: List<String> = listOf("color", "auto", "dark", "light", "kde"),
     val brand: String? = null,
     val standsAlone: Boolean = false, // has an emblem-alone view as well as a whole icon
     val problem: String? = null, // why it cannot go on another logo or be placed elsewhere
@@ -171,8 +172,9 @@ class Studio(private val repo: Repo, val index: Index) {
                 subject, e.title, built?.first, built?.second ?: e.name, built?.second, e.name,
                 listOfNotNull("Name" to e.name, e.category?.let { "Category" to it + (e.state?.let { s -> " · $s" } ?: "") },
                     e.emblem?.let { "Emblem" to it }, if (e.layouts.isNotEmpty()) "Layouts" to "full, ${e.layouts.joinToString(", ")} px" else null),
-                // auto/ after color: the dark and light versions in one file
-                variants = if (e.auto) e.variants.toMutableList().apply { add(indexOf("color") + 1, "auto") } else e.variants,
+                // auto/ after color: the dark and light versions in one file; kde/ last
+                variants = (if (e.auto) e.variants.toMutableList().apply { add(indexOf("color") + 1, "auto") } else e.variants) +
+                    (if (e.kde) listOf("kde") else emptyList()),
                 problem = problem,
             )
         }
@@ -254,7 +256,8 @@ class Studio(private val repo: Repo, val index: Index) {
             val twoTone = if (subject is EmblemSubject) subject.entry.twoTone else e!!.twoTone
             val base = if (subject is EmblemSubject) repo.svg("emblems/${subject.entry.name}.svg") else emblemSvg(cfg, e!!.body, e.bbox, e.keep, e.about)
             raw = base
-            text = if (subject is EmblemSubject && keep) base else emblemVariant(base, c.variant)
+            // (kde, as render-icon.py makes it, recolors even an emblem that keeps its colors: KDE draws it in its own)
+            text = if (subject is EmblemSubject && keep && c.variant != "kde") base else emblemVariant(base, c.variant)
             parts = Parts(emblem = !keep, tone2 = twoTone && !keep)
             stemBase = if (subject is EmblemSubject) subject.entry.name else s.stem
             args += s.cliName
@@ -328,8 +331,8 @@ fun commandLine(d: Drawn, c: Choices, morphName: String? = null, morphColor: Col
         if (spec != null) args += listOf(flag, spec.label.removePrefix("#"))
     }
     if (c.layouts != listOf("auto")) args += listOf("--layout", c.layouts.joinToString(","))
-    // auto makes an SVG only, which --variant auto implies: no sizes, formats or background
-    val svgOnly = c.variant == "auto"
+    // auto and kde make an SVG only, which their --variant implies: no sizes, formats or background
+    val svgOnly = c.variant == "auto" || c.variant == "kde"
     if (!svgOnly) args += listOf("--size", c.sizes.joinToString(","))
     if (!svgOnly && c.formats != listOf("png")) args += listOf("--format", c.formats.joinToString(","))
     if (c.animate != "none") {

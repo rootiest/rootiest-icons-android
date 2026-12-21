@@ -49,6 +49,8 @@ data class IconEntry(
     val padded: Boolean = false,
     // an auto/ version: the dark and light versions in one SVG that switches with the viewer's mode
     val auto: Boolean = false,
+    // a kde/ version: the dark version in KDE Plasma's color scheme classes, following the Plasma theme
+    val kde: Boolean = false,
     // false for an SVG-only icon (an -auto one: a raster cannot switch)
     val rasters: Boolean = true,
     val layouts: List<Int> = emptyList(),

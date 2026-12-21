@@ -123,6 +123,25 @@ def main():
             return ri.auto_svg(dark, light)
         except ri.Failure:
             return None
+    # The kde variant (the generator's kde_svg): published dark icons (two-toned, mid grey, the logo, padded), emblems
+    # alone (render-icon.py source_text: recolored white first), and odd shapes (no block, hex colors, masks, no defs).
+    kdes = []
+    for path in (("dark", "rootiest-gitea.svg"), ("dark", "rootiest-gitea-ssh.svg"), ("dark", "rootiest-files.svg"),
+                 ("dark", "logo.svg"), ("dark", "padded", "rootiest-home.svg")):
+        text = read("icons", *path)
+        kdes.append({"text": key(text), "emblem": False, "want": sha(gen.kde_svg(text))})
+    for name in ("gitea", "home", "immich-color", "gitea-ssh"):
+        text = read("icons", "emblems", f"{name}.svg")
+        kdes.append({"text": key(text), "emblem": True, "want": sha(gen.kde_svg(ri.recolor(text, *ri.MONO["dark"])))})
+    for text in ('<svg viewBox="0 0 1 1"><path fill="#ffffff" d="M0"/><path style="fill:#000" data-tone="2" d="M1"/></svg>',
+                 '<svg viewBox="0 0 1 1"><defs/><g fill="#9a9996"><path d="M0"/><path fill="#fff" d="M1"/></g>'
+                 '<mask id="m"><rect fill="#fff"/></mask><clipPath id="c"><rect fill="#fff"/></clipPath></svg>',
+                 '<svg><defs id="d">\n<style id="current-color-scheme" type="text/css">\n  .ColorScheme-Accent{color:#ffffff}'
+                 '.ColorScheme-Emblem{color:#cdcccb}.ColorScheme-Emblem2{color:#9a9996}\n</style></defs>'
+                 '<path class="a ColorScheme-Accent" fill="currentColor" fill-opacity=".3"/><g class="ColorScheme-Emblem">'
+                 '<path class="ColorScheme-Emblem2" stroke="#808080"/><path/></g><!-- <path fill="#fff"/> --></svg>'):
+        kdes.append({"text": key(text), "emblem": False, "want": sha(gen.kde_svg(text))})
+
     autos = []
     for name in ("id", "gitea", "home", "status", "gitea-mono", "immich-color", "files"):
         text = read("icons", "emblems", f"{name}.svg")
@@ -199,6 +218,8 @@ def main():
             for i, (variant, padded) in enumerate((("color", False), ("dark", True), ("light", False), ("auto", k % 2 == 1))):
                 add_built(e, logos[(i + k) % len(logos)], variant, padded, places[(i + 2 * k) % len(places)], thick)
                 add_built(e, None, variant, padded, places[0], thick)
+            add_built(e, logos[(k + 1) % len(logos)], "kde", k % 2 == 0, places[(3 * k) % len(places)], thick)
+            add_built(e, None, "kde", False, places[0], thick)
             for keep in (False, True):
                 alone.append({"body": key(body), "thick": thick, "bbox": list(bbox), "keep": keep, "about": e[0].about,
                               "want": sha(ri.emblem_svg(tb, tuple(bbox), keep, e[0].about))})
@@ -209,16 +230,17 @@ def main():
         vb, body = gen.load_emblem(path)
         mono = re.sub(r'\sfill="(?!none")[^"]*"', "", body) if "data-keep-fill" in open(path).read() else None
         e = emblem(body, ri.measured(vb, body), f"the {row.emblem} emblem", row.color, row.color2, row.grey2, row.nudge, mono)
-        for i, variant in enumerate(("color",) if row.color_only else ("color", "dark", "light", "auto")):
+        for i, variant in enumerate(("color",) if row.color_only else ("color", "dark", "light", "auto", "kde")):
             add_built(e, logos[1 + i % 3], variant, i == 1, places[i % len(places)])
             add_built(e, None, variant, False, places[(i + 1) % len(places)])
     vb, body = gen.load_emblem(os.path.join(ri.ICONS, "emblems", "gitea.svg"))
     for color, color2, grey2 in (("@storage", None, "mid"), ("#123456", "#fedcba", None), ("@infra/warn", "#ffffff", "mid")):
         e = emblem(body, ri.measured(vb, body), "the gitea emblem", color, color2, grey2, (1.1, -20.0, 35.5))
-        for i, variant in enumerate(("color", "dark", "light", "auto")):
+        for i, variant in enumerate(("color", "dark", "light", "auto", "kde")):
             add_built(e, logos[i % len(logos)], variant, i == 2, places[(i + 3) % len(places)])
     for logo in logos[1:]:
-        for variant, padded in (("color", False), ("dark", True), ("light", False), ("auto", False), ("auto", True)):
+        for variant, padded in (("color", False), ("dark", True), ("light", False), ("auto", False), ("auto", True),
+                                ("kde", False)):
             add_built(None, logo, variant, padded, places[0])
 
     # Files of your own: fitting, preparing the text, cleaning, names.
@@ -424,7 +446,7 @@ def main():
              [rng.randrange(-80000, 80000) / 16 for _ in range(200)]
     numbers = [{"x": v, "f3": f"{v:.3f}", "f4": f"{v:.4f}", "g": f"{v:g}", "g4": f"{v:.4g}", "js": ri.js_num(v)} for v in values]
 
-    out = {"colors": colors, "cfg": cfg, "recolor": recolor, "mono": mono_cases, "autos": autos, "shades": shades, "built": built, "alone": alone,
+    out = {"colors": colors, "cfg": cfg, "recolor": recolor, "mono": mono_cases, "autos": autos, "kdes": kdes, "shades": shades, "built": built, "alone": alone,
            "own": own, "texts": texts, "icondata": icondata, "plans": plans, "morphColors": morph_colors, "playTimes": play_times, "chains": chains, "frozen": frozen, "recipes": recipes, "layouts": layouts, "numbers": numbers,
            "anims": anims, "animTags": anim_tags, "colorSpecs": color_specs}
     path = os.path.join(HERE, "core", "src", "test", "resources", "fixtures.json")
